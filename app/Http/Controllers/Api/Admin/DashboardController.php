@@ -18,22 +18,39 @@ class DashboardController extends Controller
 {
     public function __invoke(SystemHealthService $health): JsonResponse
     {
-        $byDay = collect(range(13, 0))->map(function (int $d) {
-            $day = now()->startOfDay()->subDays($d);
+        $now = now();
+        $sevenDaysAgo = $now->copy()->subDays(7);
+        $graphStart = $now->copy()->startOfDay()->subDays(13);
+        $dailyCounts = Scan::query()
+            ->selectRaw('DATE(created_at) as scan_day, COUNT(*) as scan_count')
+            ->whereBetween('created_at', [$graphStart, $now])
+            ->groupBy(DB::raw('DATE(created_at)'))
+            ->pluck('scan_count', 'scan_day');
+        $byDay = collect(range(13, 0))->map(function (int $d) use ($now, $dailyCounts) {
+            $day = $now->copy()->startOfDay()->subDays($d);
 
-            return ['label' => $day->format('M j'), 'count' => Scan::whereBetween('created_at', [$day, (clone $day)->addDay()])->count()];
+            return ['label' => $day->format('M j'), 'count' => (int) $dailyCounts->get($day->toDateString(), 0)];
         })->values();
+
+        $scanStats = Scan::query()->selectRaw(
+            'COUNT(*) as total, COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) as scans_7d, COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as failed',
+            [$sevenDaysAgo, Scan::FAILED],
+        )->first();
+        $userStats = User::query()->selectRaw(
+            'COUNT(*) as total, COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) as new_7d',
+            [$sevenDaysAgo],
+        )->first();
 
         $top = ScanResult::query()->join('diseases', 'diseases.id', '=', 'scan_results.disease_id')
             ->groupBy('diseases.name')->orderByDesc(DB::raw('count(*)'))->limit(8)
             ->get(['diseases.name', DB::raw('count(*) as count')])->map(fn ($r) => ['name' => $r->name, 'count' => (int) $r->count]);
 
         return ApiResponse::ok([
-            'users_total' => User::count(),
-            'users_new_7d' => User::where('created_at', '>=', now()->subDays(7))->count(),
-            'scans_total' => Scan::count(),
-            'scans_7d' => Scan::where('created_at', '>=', now()->subDays(7))->count(),
-            'scans_failed' => Scan::where('status', Scan::FAILED)->count(),
+            'users_total' => (int) $userStats->total,
+            'users_new_7d' => (int) $userStats->new_7d,
+            'scans_total' => (int) $scanStats->total,
+            'scans_7d' => (int) $scanStats->scans_7d,
+            'scans_failed' => (int) $scanStats->failed,
             // Logical bytes: each photo counted once regardless of replicas.
             'storage_used_bytes' => (int) StoredFile::where('status', StoredFile::AVAILABLE)->sum('size_bytes'),
             'pending_operations' => PendingOperation::whereIn('status', ['pending', 'processing', 'failed'])->count(),

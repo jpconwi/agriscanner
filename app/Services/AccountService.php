@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Scans\ScanService;
 use App\Services\Storage\Exceptions\StorageUnavailableException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /** Account removal. Photos are deleted from every storage replica BEFORE any database row is dropped. */
 class AccountService
@@ -16,7 +17,7 @@ class AccountService
     }
 
     /** @throws StorageUnavailableException if any photo could not be removed (the account is left intact so nothing is orphaned) */
-    public function delete(User $user, ?User $actor = null): void
+    public function delete(User $user, ?User $actor = null, ?User $successorAdmin = null): void
     {
         foreach ($user->scans()->with('file.replicas')->cursor() as $scan) {
             $this->scans->deleteScan($user, $scan);
@@ -28,7 +29,17 @@ class AccountService
             }
         }
         AuditLog::record($actor?->id ?? $user->id, 'user.deleted', 'user', $user->id, ['self' => $actor === null || $actor->id === $user->id]);
-        DB::transaction(function () use ($user) {
+        DB::transaction(function () use ($user, $successorAdmin) {
+            if ($user->isAdmin() && ! User::where('role', 'admin')->where('is_active', true)->where('id', '!=', $user->id)->exists()) {
+                $successor = $successorAdmin ? User::query()->lockForUpdate()->find($successorAdmin->id) : null;
+                if (! $successor || $successor->id === $user->id || ! $successor->is_active || $successor->isAdmin()) {
+                    throw ValidationException::withMessages([
+                        'successor_admin_id' => 'An active successor administrator is required before deleting the last administrator.',
+                    ]);
+                }
+                $successor->role = 'admin';
+                $successor->save();
+            }
             $user->tokens()->delete();
             $user->delete();
         });

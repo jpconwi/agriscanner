@@ -15,6 +15,7 @@
         ['admin.reference', 'Crops & diseases', 'admin.reference', 'M12 21V9M12 9c0-4 3-6 7-6 0 4-2 7-7 6zM12 13c0-3-2-5-6-5 0 3 2 6 6 5z'],
         ['admin.advisories', 'Advisories', 'admin.advisories*', 'M4 6h16M4 12h16M4 18h10'],
         ['admin.infrastructure', 'Infrastructure', 'admin.infrastructure', 'M3 12h4l3-8 4 16 3-8h4'],
+        ['profile.edit', 'Profile', 'profile.*', 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0'],
     ];
 @endphp
 
@@ -48,3 +49,32 @@
     </main>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(() => {
+    const prefetched = new Set();
+
+    const prefetchNavigationTarget = (event) => {
+        if (!(event.target instanceof Element)) return;
+
+        const anchor = event.target.closest('a[href]');
+        if (!anchor || !anchor.closest('aside, [role="dialog"]')) return;
+
+        const url = new URL(anchor.href, window.location.href);
+        if (url.origin !== window.location.origin || url.href === window.location.href || prefetched.has(url.href)) return;
+
+        prefetched.add(url.href);
+        const hint = document.createElement('link');
+        hint.rel = 'prefetch';
+        hint.href = url.href;
+        document.head.append(hint);
+    };
+
+    document.addEventListener('pointerover', (event) => {
+        if (event.pointerType !== 'touch') prefetchNavigationTarget(event);
+    });
+    document.addEventListener('focusin', prefetchNavigationTarget);
+})();
+</script>
+@endpush
