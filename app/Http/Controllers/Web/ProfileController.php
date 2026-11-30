@@ -25,7 +25,9 @@ class ProfileController extends Controller
     {
         $user = $request->user();
         $user->update(['name' => $request->validated('name')]);
-        $user->profile()->updateOrCreate([], $request->safe()->only(['phone', 'farm_name', 'location', 'farm_size_ha', 'main_crops']));
+        if (! $user->isAdmin()) {
+            $user->profile()->updateOrCreate([], $request->safe()->only(['phone', 'farm_name', 'location', 'farm_size_ha', 'main_crops']));
+        }
 
         return back()->with('status', 'Profile saved.');
     }

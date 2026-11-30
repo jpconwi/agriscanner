@@ -4,21 +4,23 @@
 @php $p = $user->profile; @endphp
 
 @section('content')
-<div class="mb-6"><h1 class="text-2xl font-semibold text-forest-950 sm:text-3xl">Profile</h1><p class="mt-1 text-sm text-ink-soft">Your farm details and account security.</p></div>
+<div class="mb-6"><h1 class="text-2xl font-semibold text-forest-950 sm:text-3xl">Profile</h1><p class="mt-1 text-sm text-ink-soft">{{ $user->isAdmin() ? 'Your account and security settings.' : 'Your farm details and account security.' }}</p></div>
 
 <div class="grid gap-6 lg:grid-cols-2">
     <form method="POST" action="{{ route('profile.update') }}" class="card space-y-4" x-data="{ busy: false }" @submit="busy = true">
         @csrf @method('PUT')
-        <h2 class="text-lg font-semibold text-forest-950">Farm profile</h2>
+        <h2 class="text-lg font-semibold text-forest-950">{{ $user->isAdmin() ? 'Account details' : 'Farm profile' }}</h2>
         <x-field name="name" label="Full name"><input id="name" name="name" value="{{ old('name', $user->name) }}" required class="input"></x-field>
         <x-field name="email" label="Email" hint="Email cannot be changed here."><input id="email" value="{{ $user->email }}" disabled class="input opacity-70"></x-field>
-        <x-field name="phone" label="Phone"><input id="phone" name="phone" value="{{ old('phone', $p?->phone) }}" class="input"></x-field>
-        <x-field name="farm_name" label="Farm name"><input id="farm_name" name="farm_name" value="{{ old('farm_name', $p?->farm_name) }}" class="input"></x-field>
-        <x-field name="location" label="Location"><input id="location" name="location" value="{{ old('location', $p?->location) }}" placeholder="Municipality, Province" class="input"></x-field>
-        <div class="grid grid-cols-2 gap-4">
-            <x-field name="farm_size_ha" label="Farm size (ha)"><input id="farm_size_ha" name="farm_size_ha" type="number" min="0" step="0.01" value="{{ old('farm_size_ha', $p?->farm_size_ha) }}" class="input"></x-field>
-            <x-field name="main_crops" label="Main crops"><input id="main_crops" name="main_crops" value="{{ old('main_crops', $p?->main_crops) }}" placeholder="Rice, corn" class="input"></x-field>
-        </div>
+        @unless ($user->isAdmin())
+            <x-field name="phone" label="Phone"><input id="phone" name="phone" value="{{ old('phone', $p?->phone) }}" class="input"></x-field>
+            <x-field name="farm_name" label="Farm name"><input id="farm_name" name="farm_name" value="{{ old('farm_name', $p?->farm_name) }}" class="input"></x-field>
+            <x-field name="location" label="Location"><input id="location" name="location" value="{{ old('location', $p?->location) }}" placeholder="Municipality, Province" class="input"></x-field>
+            <div class="grid grid-cols-2 gap-4">
+                <x-field name="farm_size_ha" label="Farm size (ha)"><input id="farm_size_ha" name="farm_size_ha" type="number" min="0" step="0.01" value="{{ old('farm_size_ha', $p?->farm_size_ha) }}" class="input"></x-field>
+                <x-field name="main_crops" label="Main crops"><input id="main_crops" name="main_crops" value="{{ old('main_crops', $p?->main_crops) }}" placeholder="Rice, corn" class="input"></x-field>
+            </div>
+        @endunless
         <button type="submit" class="btn btn-primary" :disabled="busy">Save changes</button>
     </form>
 
