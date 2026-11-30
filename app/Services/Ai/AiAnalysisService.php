@@ -76,7 +76,13 @@ class AiAnalysisService
                 } catch (ProviderException $e) {
                     $latency = (int) round((microtime(true) - $started) * 1000);
                     $this->log($provider, $attempt, 'failure', $e->category, $e->httpStatus, $latency, $userId);
-                    Log::warning('ai.provider_failed', ['provider' => $provider->name(), 'category' => $e->category, 'status' => $e->httpStatus, 'attempt' => $attempt]);
+                    Log::warning('ai.provider_failed', [
+                        'provider' => $provider->name(),
+                        'category' => $e->category,
+                        'status' => $e->httpStatus,
+                        'attempt' => $attempt,
+                        'reason' => $e->getMessage(),
+                    ]);
 
                     if ($e->terminal) {
                         throw new InvalidImageException;

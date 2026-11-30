@@ -58,14 +58,24 @@ TXT;
         ];
     }
 
-    /** Map an HTTP failure to our error categories. Never includes response bodies (may echo keys or prompts). */
+    /** Map an HTTP failure to our error categories. Provider details are reduced to a short, redacted message. */
     public static function httpError(Response $r, string $provider): ProviderException
     {
         $s = $r->status();
 
+        if ($s === 400) {
+            $detail = self::safeErrorDetail($r);
+
+            return new ProviderException(
+                'provider_rejected',
+                $provider.' rejected the request'.($detail ? ': '.$detail : '.'),
+                false,
+                $s,
+            );
+        }
+
         return match (true) {
             in_array($s, [415, 422], true) => new ProviderException('invalid_input', "$provider rejected the image.", false, $s, true),
-            $s === 400 => new ProviderException('provider_rejected', "$provider rejected the request.", false, $s),
             in_array($s, [401, 403], true) => new ProviderException('auth_error', "$provider credentials were rejected.", false, $s),
             $s === 402 => new ProviderException('payment_required', "$provider requires payment; not used.", false, $s),
             $s === 404 => new ProviderException('model_unavailable', "$provider model or endpoint not found.", false, $s),
@@ -74,5 +84,24 @@ TXT;
             $s >= 500 => new ProviderException('provider_error', "$provider is temporarily unavailable.", true, $s),
             default => new ProviderException('provider_rejected', "$provider returned HTTP $s.", false, $s),
         };
+    }
+
+    private static function safeErrorDetail(Response $response): ?string
+    {
+        $detail = $response->json('error.message')
+            ?? $response->json('error')
+            ?? $response->json('message')
+            ?? $response->json('errors.0.message');
+
+        if (! is_string($detail) || trim($detail) === '') {
+            return null;
+        }
+
+        $detail = preg_replace('/data:[^,]+;base64,[A-Za-z0-9+\/=]+/i', '[image data redacted]', $detail);
+        $detail = preg_replace('/\bBearer\s+\S+/i', 'Bearer [redacted]', $detail);
+        $detail = preg_replace('/\b(?:xai|hf|sk)-[A-Za-z0-9_-]{12,}\b/i', '[credential redacted]', $detail);
+        $detail = trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $detail));
+
+        return mb_substr($detail, 0, 240) ?: null;
     }
 }
