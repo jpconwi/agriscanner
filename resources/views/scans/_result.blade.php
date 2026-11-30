@@ -88,28 +88,58 @@
 
     @if (!empty($scan['fpa_treatments']))
         <section class="card">
-            <h3 class="text-base font-semibold text-forest-950">FPA registry matches</h3>
-            <p class="mb-4 mt-1 text-xs text-ink-soft">Products listed for the detected crop and condition in the FPA dataset (as of October 31, 2026). These are registry matches, not a treatment recommendation. Confirm the current label and suitability with your Municipal Agriculture Office before use.</p>
+            <h3 class="text-lg font-semibold text-forest-950">FPA-registered products to discuss with your MAO</h3>
+            <p class="mb-4 mt-1 text-sm text-ink-soft">These products appear in the FPA registry for this crop and condition (dataset dated October 31, 2026). A match is not a treatment recommendation. Ask your Municipal Agriculture Office (MAO) to confirm the product is suitable and currently registered before use.</p>
             <div class="space-y-3">
                 @foreach ($scan['fpa_treatments'] as $product)
                     <article class="rounded-lg border border-sand-300 p-4">
-                        <h4 class="font-semibold text-forest-950">{{ $product['product_name'] ?? 'Registered product' }}</h4>
-                        <p class="mt-1 text-sm text-ink">{{ $product['active_ingredient'] ?? 'Active ingredient not listed' }} · {{ $product['use_type'] ?? 'Use type not listed' }}</p>
-                        <dl class="mt-3 grid gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
-                            @foreach ([
-                                'Registration no.' => 'registration_no',
-                                'Registration expiry' => 'expiry_date',
-                                'Toxicity category' => 'toxicity_category',
-                                'Registered rate' => 'recommended_rate',
-                                'Pre-harvest interval' => 'phi',
-                                'Re-entry period' => 're_entry_period',
-                                'Company' => 'company',
-                            ] as $labelText => $key)
-                                @if (!empty($product[$key]) && $product[$key] !== '-')
-                                    <div><dt class="text-ink-soft">{{ $labelText }}</dt><dd class="font-medium text-ink">{{ $product[$key] }}</dd></div>
-                                @endif
-                            @endforeach
-                        </dl>
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <h4 class="text-base font-semibold text-forest-950">{{ $product['product_name'] ?? 'Registered product' }}</h4>
+                            @if (!empty($product['use_type']))<span class="badge badge-neutral">{{ $product['use_type'] }}</span>@endif
+                        </div>
+                        <p class="mt-2 text-sm text-ink"><span class="font-medium">Active ingredient:</span> {{ $product['active_ingredient'] ?? 'Not listed in this record' }}</p>
+                        @if (!empty($product['target_pests']))
+                            <p class="mt-2 text-sm text-ink"><span class="font-medium">Registered for:</span> {{ $product['target_pests'] }}</p>
+                        @endif
+
+                        @php
+                            $useDetails = [
+                                'Rate on FPA record' => 'recommended_rate',
+                                'Wait before harvest (PHI)' => 'phi',
+                                'Wait before re-entering field' => 're_entry_period',
+                            ];
+                            $hasUseDetails = collect($useDetails)->contains(fn ($key) => !empty($product[$key]) && $product[$key] !== '-');
+                        @endphp
+                        @if ($hasUseDetails)
+                            <dl class="mt-4 grid gap-3 sm:grid-cols-2">
+                                @foreach ($useDetails as $labelText => $key)
+                                    @if (!empty($product[$key]) && $product[$key] !== '-')
+                                        <div class="rounded-md bg-paper p-3">
+                                            <dt class="text-sm font-semibold text-forest-950">{{ $labelText }}</dt>
+                                            <dd class="mt-1 text-sm text-ink">{{ $product[$key] }}</dd>
+                                            @if ($key === 'phi')<p class="mt-1 text-xs text-ink-soft">Time to wait between the last application and harvest.</p>@endif
+                                            @if ($key === 're_entry_period')<p class="mt-1 text-xs text-ink-soft">Time to wait before people can safely enter the treated area.</p>@endif
+                                        </div>
+                                    @endif
+                                @endforeach
+                            </dl>
+                        @endif
+
+                        <details class="mt-3 border-t border-sand-200 pt-3">
+                            <summary class="cursor-pointer text-sm font-medium text-forest-800">Registration and safety details</summary>
+                            <dl class="mt-3 grid gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
+                                @foreach ([
+                                    'FPA registration number' => 'registration_no',
+                                    'Registration expiry' => 'expiry_date',
+                                    'Toxicity category' => 'toxicity_category',
+                                    'Company' => 'company',
+                                ] as $labelText => $key)
+                                    @if (!empty($product[$key]) && $product[$key] !== '-')
+                                        <div><dt class="text-ink-soft">{{ $labelText }}</dt><dd class="font-medium text-ink">{{ $product[$key] }}</dd></div>
+                                    @endif
+                                @endforeach
+                            </dl>
+                        </details>
                     </article>
                 @endforeach
             </div>

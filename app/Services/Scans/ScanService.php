@@ -192,7 +192,7 @@ class ScanService
                     }
                 })
                 ->select([
-                    'product_name', 'active_ingredient', 'use_type', 'toxicity_category',
+                    'product_name', 'active_ingredient', 'use_type', 'target_pests', 'toxicity_category',
                     'recommended_rate', 'phi', 're_entry_period', 'registration_no', 'company', 'expiry_date',
                 ])
                 ->get()
