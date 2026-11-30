@@ -136,7 +136,7 @@ class CloudinaryObjectStore implements ObjectStore
 
     // ---- ObjectStore -------------------------------------------------------------------------------
 
-    public function put(string $key, string $contents, string $mime): void
+    public function put(string $key, string $contents, string $mime): ?int
     {
         [$type, $publicId] = $this->map($key);
         try {
@@ -148,6 +148,9 @@ class CloudinaryObjectStore implements ObjectStore
             if ((int) $r->json('bytes') !== strlen($contents)) {
                 throw new StoreException($this->name.': upload verification failed (size mismatch)', true);
             }
+
+            // Cloudinary's upload response already verifies the byte count; avoid a slower Admin API lookup.
+            return (int) $r->json('bytes');
         } catch (Throwable $e) {
             throw $this->wrap($e);
         }

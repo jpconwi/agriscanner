@@ -13,8 +13,11 @@ interface ObjectStore
     /** True when enabled AND all required credentials are present. */
     public function isConfigured(): bool;
 
-    /** @throws \App\Services\Storage\Exceptions\StoreException */
-    public function put(string $key, string $contents, string $mime): void;
+    /**
+     * Return the byte count when the provider response verifies it; otherwise return null so the manager can verify remotely.
+     * @throws \App\Services\Storage\Exceptions\StoreException
+     */
+    public function put(string $key, string $contents, string $mime): ?int;
 
     /** @return ?int Size in bytes, or null when the object does not exist. @throws \App\Services\Storage\Exceptions\StoreException */
     public function size(string $key): ?int;

@@ -70,8 +70,8 @@ class StorageManager
         foreach ($stores as $store) {
             try {
                 $this->withRetry(function () use ($store, $key, $contents, $mime) {
-                    $store->put($key, $contents, $mime);
-                    $size = $store->size($key);
+                    $reportedSize = $store->put($key, $contents, $mime);
+                    $size = $reportedSize ?? $store->size($key);
                     if ($size !== strlen($contents)) {
                         // Incomplete or missing object: treat as transient so we retry the write.
                         throw new StoreException($store->name().': upload verification failed', true);
@@ -100,8 +100,9 @@ class StorageManager
             }
             try {
                 $this->withRetry(function () use ($store, $file, $contents) {
-                    $store->put($file->object_key, $contents, $file->mime);
-                    if ($store->size($file->object_key) !== strlen($contents)) {
+                    $reportedSize = $store->put($file->object_key, $contents, $file->mime);
+                    $size = $reportedSize ?? $store->size($file->object_key);
+                    if ($size !== strlen($contents)) {
                         throw new StoreException('replica verification failed', true);
                     }
                 });

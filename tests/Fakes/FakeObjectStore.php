@@ -42,7 +42,7 @@ class FakeObjectStore implements ObjectStore
         return $this->configured;
     }
 
-    public function put(string $key, string $contents, string $mime): void
+    public function put(string $key, string $contents, string $mime): ?int
     {
         $this->putCalls++;
         if ($this->alwaysFailPut) {

@@ -7,6 +7,7 @@ use App\Services\Storage\Exceptions\StoreException;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use League\Flysystem\UnableToRetrieveMetadata;
 use Throwable;
 
 /** Wraps an S3-compatible disk (Cloudflare R2 or any other). Buckets must be private. */
@@ -73,7 +74,7 @@ class FlysystemObjectStore implements ObjectStore
         return new StoreException($this->name.': '.$msg, $transient, $e);
     }
 
-    public function put(string $key, string $contents, string $mime): void
+    public function put(string $key, string $contents, string $mime): ?int
     {
         try {
             $this->disk()->put($key, $contents, ['visibility' => 'private', 'mimetype' => $mime, 'ContentType' => $mime]);
@@ -85,7 +86,17 @@ class FlysystemObjectStore implements ObjectStore
     public function size(string $key): ?int
     {
         try {
-            return $this->disk()->exists($key) ? (int) $this->disk()->size($key) : null;
+            // A direct HEAD returns the size in one request; exists()+size() used two HEAD requests.
+            return (int) $this->disk()->size($key);
+        } catch (UnableToRetrieveMetadata $e) {
+            $cause = $e->getPrevious();
+            $status = $cause && method_exists($cause, 'getStatusCode') ? $cause->getStatusCode() : null;
+            $code = $cause && method_exists($cause, 'getAwsErrorCode') ? $cause->getAwsErrorCode() : null;
+            if ($status === 404 || in_array($code, ['NoSuchKey', 'NotFound'], true)) {
+                return null;
+            }
+
+            throw $this->wrap($e);
         } catch (Throwable $e) {
             throw $this->wrap($e);
         }

@@ -195,6 +195,8 @@ class ScanService
                     'product_name', 'active_ingredient', 'use_type', 'target_pests', 'toxicity_category',
                     'recommended_rate', 'phi', 're_entry_period', 'registration_no', 'company', 'expiry_date',
                 ])
+                // Keep matching in PostgreSQL; never transfer all matches from the 33k-row registry into PHP.
+                ->limit(100)
                 ->get()
                 ->filter(fn (object $row): bool => $this->fpaRegistrationIsCurrent($row->expiry_date ?? null))
                 ->take(6)
