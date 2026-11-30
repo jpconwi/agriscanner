@@ -11,4 +11,10 @@ sed -ri "s/<VirtualHost \*:80>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-avai
 php artisan config:cache
 php artisan route:cache || true
 
+# Opt-in, one-off: set RUN_REFERENCE_SEED=true in Render, deploy once, then remove it. The seeder is idempotent but
+# rewrites the symptom/treatment rows of the starter library, so leave it off normally. A failure never blocks startup.
+if [ "${RUN_REFERENCE_SEED:-}" = "true" ]; then
+  php artisan db:seed --class=ReferenceSeeder --force || echo "ReferenceSeeder failed (continuing)"
+fi
+
 exec apache2-foreground

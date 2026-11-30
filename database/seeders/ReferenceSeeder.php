@@ -18,6 +18,10 @@ class ReferenceSeeder extends Seeder
 
     private const CHEMICAL_NOTE = 'If you are considering a registered fungicide or bactericide, ask your local agricultural extension office which product is approved for this crop and follow the label exactly.';
 
+    private const PEST_FOLLOW_UP = 'Check several spots across the field (not just the edge), note how many plants show damage or insects, and re-scan in 5–7 days. Ask your local agricultural technician for the action threshold before deciding to treat.';
+
+    private const PEST_CHEMICAL_NOTE = 'Treat only if your agricultural technician confirms the pest is above the local action level. If an insecticide is advised, use only a product registered for rice in your area and follow the label exactly. Early or unnecessary spraying often worsens pest problems by killing natural enemies.';
+
     public function run(): void
     {
         foreach ($this->data() as $cropName => $meta) {
@@ -25,9 +29,9 @@ class ReferenceSeeder extends Seeder
             foreach ($meta['diseases'] as $d) {
                 $disease = Disease::updateOrCreate(
                     ['crop_id' => $crop->id, 'slug' => \Illuminate\Support\Str::slug($d['name'])],
-                    ['name' => $d['name'], 'description' => $d['desc'], 'severity' => $d['severity'], 'follow_up' => self::FOLLOW_UP],
+                    ['name' => $d['name'], 'description' => $d['desc'], 'severity' => $d['severity'], 'follow_up' => $d['follow_up'] ?? self::FOLLOW_UP],
                 );
-                $disease->syncReference($d['symptoms'], $d['factors'], array_merge($d['treat'], [self::CHEMICAL_NOTE]), $d['prevent']);
+                $disease->syncReference($d['symptoms'], $d['factors'], array_merge($d['treat'], [$d['chem'] ?? self::CHEMICAL_NOTE]), $d['prevent']);
             }
         }
     }
@@ -118,6 +122,31 @@ class ReferenceSeeder extends Seeder
                         'factors' => ['Typhoons, heavy rain and flooding', 'Excess nitrogen', 'Wounded leaves'],
                         'treat' => ['Drain affected fields where possible', 'Avoid excess nitrogen'],
                         'prevent' => ['Plant resistant varieties', 'Use clean seed', 'Avoid clipping seedling leaves at transplanting']],
+                    // Insect pests. These use PEST_* wording instead of the fungicide note and "lesions" follow-up.
+                    ['name' => 'Rice bug', 'severity' => 'moderate', 'follow_up' => self::PEST_FOLLOW_UP, 'chem' => self::PEST_CHEMICAL_NOTE,
+                        'desc' => 'A slender, greenish-brown sucking bug (Leptocorisa, also called earhead bug) with a strong odour that feeds on developing grains.',
+                        'symptoms' => ['Slender green-brown bugs on panicles, especially from flowering to the milky grain stage', 'Pecky, discoloured or chalky grains and many empty or half-filled grains', 'A noticeable foul smell when walking through an infested field'],
+                        'factors' => ['Grassy weeds on bunds and nearby fields that host the bugs before flowering', 'Staggered planting, so some fields flower while neighbours are at the milky stage', 'Fields next to harvested or late-planted rice'],
+                        'treat' => ['Catch adult bugs with a sweep net in the early morning or late afternoon', 'Check panicles regularly from flowering to the milky stage', 'Keep bunds and field edges free of grassy weeds'],
+                        'prevent' => ['Plant at the same time as neighbouring farmers so fields flower together', 'Control weeds on bunds before flowering', 'Conserve natural enemies such as spiders and parasitic wasps']],
+                    ['name' => 'Stem borer', 'severity' => 'high', 'follow_up' => self::PEST_FOLLOW_UP, 'chem' => self::PEST_CHEMICAL_NOTE,
+                        'desc' => 'Moth larvae (for example the yellow stem borer) that tunnel inside rice stems and cut off the flow of water and nutrients.',
+                        'symptoms' => ['"Deadhearts": the central shoot of young tillers turns brown and dies and pulls out easily', '"Whiteheads": empty, whitish panicles at the booting to heading stage', 'Egg masses covered in buff-coloured hairs near leaf tips, and small entry holes in stems'],
+                        'factors' => ['Continuous rice cropping and staggered planting', 'Stubble left in the field after harvest', 'Excess nitrogen fertiliser that produces soft, lush growth'],
+                        'treat' => ['Remove and destroy egg masses where practical, for example by clipping seedling tips before transplanting', 'Pull out and destroy deadhearts early', 'Keep field edges clean and conserve natural enemies'],
+                        'prevent' => ['Plough and flood stubble after harvest to destroy hiding larvae', 'Synchronise planting with neighbouring fields', 'Use balanced fertiliser and avoid excess nitrogen', 'Plant varieties recommended locally for borer tolerance']],
+                    ['name' => 'Brown planthopper', 'severity' => 'high', 'follow_up' => self::PEST_FOLLOW_UP, 'chem' => self::PEST_CHEMICAL_NOTE,
+                        'desc' => 'A small sap-sucking insect (Nilaparvata lugens) that can cause "hopperburn", where patches of plants dry out suddenly.',
+                        'symptoms' => ['Small brown to tan insects clustered at the base of tillers just above the water line', 'Circular patches of yellowing then drying plants ("hopperburn")', 'Sticky honeydew and black sooty mould on lower leaves and stems', 'Stunted plants with fewer tillers'],
+                        'factors' => ['Excess nitrogen and very dense planting', 'Continuous rice cropping with overlapping crops', 'Frequent use of broad-spectrum sprays that kill natural enemies', 'Warm, humid weather'],
+                        'treat' => ['Inspect the base of plants (not just leaves) several times a week', 'Drain the field briefly or use alternate wetting and drying where your technician advises it', 'Reduce nitrogen and open up dense stands', 'Avoid unnecessary spraying so spiders and other predators survive'],
+                        'prevent' => ['Plant resistant varieties recommended locally', 'Synchronise planting and leave fallow gaps between crops', 'Use balanced fertiliser and wider spacing or alleyways', 'Scout fields weekly during the vulnerable stages']],
+                    ['name' => 'Leaf folder', 'severity' => 'moderate', 'follow_up' => self::PEST_FOLLOW_UP, 'chem' => self::PEST_CHEMICAL_NOTE,
+                        'desc' => 'Moth larvae (Cnaphalocrocis) that fold rice leaves and scrape the green tissue from inside.',
+                        'symptoms' => ['Leaves folded lengthwise and held together by silk, with a caterpillar inside', 'White, transparent streaks where the green tissue has been scraped away', 'Badly damaged fields take on a scorched, whitish look'],
+                        'factors' => ['Heavy nitrogen fertiliser and dense, lush growth', 'Shaded or humid field conditions', 'Grassy weeds on bunds that host the moths', 'Loss of natural enemies from unnecessary spraying'],
+                        'treat' => ['Where practical, remove or crush folded leaves containing larvae', 'Reduce nitrogen if growth is very lush', 'Keep bunds weed-free and conserve natural enemies'],
+                        'prevent' => ['Use balanced fertiliser, split into several applications', 'Avoid early-season insecticide sprays, since rice often recovers from early leaf damage', 'Maintain weed-free bunds']],
                 ],
             ],
         ];
