@@ -86,5 +86,35 @@
         <div class="card"><h3 class="mb-2 text-base font-semibold text-forest-950">Follow-up monitoring</h3><p class="text-sm text-ink">{{ $scan['follow_up'] }}</p></div>
     @endif
 
+    @if (!empty($scan['fpa_treatments']))
+        <section class="card">
+            <h3 class="text-base font-semibold text-forest-950">FPA registry matches</h3>
+            <p class="mb-4 mt-1 text-xs text-ink-soft">Products listed for the detected crop and condition in the FPA dataset (as of October 31, 2026). These are registry matches, not a treatment recommendation. Confirm the current label and suitability with your Municipal Agriculture Office before use.</p>
+            <div class="space-y-3">
+                @foreach ($scan['fpa_treatments'] as $product)
+                    <article class="rounded-lg border border-sand-300 p-4">
+                        <h4 class="font-semibold text-forest-950">{{ $product['product_name'] ?? 'Registered product' }}</h4>
+                        <p class="mt-1 text-sm text-ink">{{ $product['active_ingredient'] ?? 'Active ingredient not listed' }} · {{ $product['use_type'] ?? 'Use type not listed' }}</p>
+                        <dl class="mt-3 grid gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
+                            @foreach ([
+                                'Registration no.' => 'registration_no',
+                                'Registration expiry' => 'expiry_date',
+                                'Toxicity category' => 'toxicity_category',
+                                'Registered rate' => 'recommended_rate',
+                                'Pre-harvest interval' => 'phi',
+                                'Re-entry period' => 're_entry_period',
+                                'Company' => 'company',
+                            ] as $labelText => $key)
+                                @if (!empty($product[$key]) && $product[$key] !== '-')
+                                    <div><dt class="text-ink-soft">{{ $labelText }}</dt><dd class="font-medium text-ink">{{ $product[$key] }}</dd></div>
+                                @endif
+                            @endforeach
+                        </dl>
+                    </article>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
     <p class="rounded-lg bg-sand-200/40 px-4 py-3 text-xs text-ink-soft">{{ $scan['disclaimer'] }}</p>
 </div>

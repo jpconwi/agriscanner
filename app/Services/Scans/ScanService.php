@@ -2,6 +2,7 @@
 
 namespace App\Services\Scans;
 
+use Carbon\Carbon;
 use App\Models\Crop;
 use App\Models\Disease;
 use App\Models\Scan;
@@ -174,11 +175,17 @@ class ScanService
         )));
 
         $fpaTreatments = [];
-        if ($cropTerm !== '' && $pestTerms !== []) {
+        if ($cropTerm !== '' && $pestTerms !== [] && ! $match['crop_disease_conflict']) {
             // Neon uses PostgreSQL (ILIKE). Keep local SQLite test runs portable too.
             $matchOperator = DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+            $cropTerms = $this->fpaCropTerms($cropTerm);
+            $pestTerms = $this->fpaPestTerms($pestTerms);
             $fpaTreatments = DB::table('fpa_pesticides')
-                ->where('crops', $matchOperator, '%'.$cropTerm.'%')
+                ->where(function ($query) use ($cropTerms, $matchOperator) {
+                    foreach ($cropTerms as $term) {
+                        $query->orWhere('crops', $matchOperator, '%'.$term.'%');
+                    }
+                })
                 ->where(function ($query) use ($pestTerms, $matchOperator) {
                     foreach ($pestTerms as $term) {
                         $query->orWhere('target_pests', $matchOperator, '%'.$term.'%');
@@ -186,10 +193,11 @@ class ScanService
                 })
                 ->select([
                     'product_name', 'active_ingredient', 'use_type', 'toxicity_category',
-                    'recommended_rate', 'phi', 're_entry_period', 'registration_no', 'company',
+                    'recommended_rate', 'phi', 're_entry_period', 'registration_no', 'company', 'expiry_date',
                 ])
-                ->limit(6)
                 ->get()
+                ->filter(fn (object $row): bool => $this->fpaRegistrationIsCurrent($row->expiry_date ?? null))
+                ->take(6)
                 ->map(static fn (object $row): array => (array) $row)
                 ->toArray();
         }
@@ -208,6 +216,56 @@ class ScanService
             'alternatives' => $result->alternatives ?: null,
             'fpa_treatments' => $fpaTreatments,
         ];
+    }
+
+    /** @return list<string> */
+    private function fpaCropTerms(string $crop): array
+    {
+        $aliases = [
+            'ampalaya' => ['Ampalaya', 'Bittergourd'],
+            'stringbeans' => ['Stringbeans', 'Yardlong bean', 'Beans', 'Cowpea'],
+            'pepper' => ['Pepper', 'Bell pepper', 'Chili'],
+            'cabbage' => ['Cabbage', 'Crucifers'],
+            'calamansi' => ['Calamansi', 'Citrus'],
+        ];
+
+        return $aliases[strtolower($crop)] ?? [$crop];
+    }
+
+    /** @param list<string> $terms @return list<string> */
+    private function fpaPestTerms(array $terms): array
+    {
+        $expanded = [];
+        foreach ($terms as $term) {
+            $expanded[] = $term;
+            // The FPA source contains both "Stemborer" and "Stem borer" spellings.
+            if (str_contains($term, ' ')) {
+                $expanded[] = str_replace(' ', '', $term);
+            }
+        }
+
+        return array_values(array_unique($expanded));
+    }
+
+    private function fpaRegistrationIsCurrent(?string $expiry): bool
+    {
+        $expiry = trim((string) $expiry);
+        if ($expiry === '' || $expiry === '-') {
+            return false;
+        }
+
+        foreach (['!j-M-y', '!d-M-y', '!j-M-Y', '!d-M-Y', '!Y-m-d'] as $format) {
+            try {
+                $date = Carbon::createFromFormat($format, $expiry);
+                if ($date !== false) {
+                    return $date->endOfDay()->greaterThanOrEqualTo(now()->startOfDay());
+                }
+            } catch (\Throwable) {
+                // Try the next known source format.
+            }
+        }
+
+        return false;
     }
 
     /** Upload could not be stored: mark failed, give back the reservation, drop the scan shell. */

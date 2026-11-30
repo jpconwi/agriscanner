@@ -102,6 +102,12 @@ class ReferenceSeeder extends Seeder
                         'factors' => ['Warm, humid weather and corn-after-corn planting'],
                         'treat' => ['Manage crop residue after harvest'],
                         'prevent' => ['Rotate crops', 'Choose tolerant hybrids']],
+                    ['name' => 'Corn borer', 'severity' => 'high', 'follow_up' => self::PEST_FOLLOW_UP,
+                        'desc' => 'Asian corn borer (Ostrinia furnacalis) larvae tunnel into corn stalks and may leave frass at entry holes.',
+                        'symptoms' => ['Holes and tunnels in stalks, leaf sheaths, tassels or ears', 'Sawdust-like frass around stalk entry holes', 'Wilting or drying above a tunnel, or weakened and broken stalks'],
+                        'factors' => ['Warm growing conditions and overlapping or staggered corn crops can support continued pest generations', 'Infested stalk residues can shelter larvae between crops'],
+                        'treat' => ['Inspect stalks and leaf sheaths; where practical, remove and destroy egg masses and young larvae before they enter stalks', 'After harvest, remove or incorporate infested stalk residues and conserve natural enemies such as Trichogramma wasps'],
+                        'prevent' => ['Coordinate planting dates with nearby farms where practical', 'Use locally recommended resistant varieties and rotate crops', 'Remove volunteer corn and infested residues after harvest']],
                 ],
             ],
             'Rice' => [
