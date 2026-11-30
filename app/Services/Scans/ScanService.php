@@ -167,6 +167,33 @@ class ScanService
     /** @return array<string, mixed> */
     public function resultAttributes(AnalysisResult $result, array $match): array
     {
+        $cropTerm = trim((string) ($result->cropLabel ?? $match['crop']?->name ?? ''));
+        $pestTerms = array_values(array_unique(array_filter(
+            [trim($result->conditionLabel)],
+            static fn (string $term): bool => $term !== '' && ! in_array(strtolower($term), ['healthy', 'unknown'], true),
+        )));
+
+        $fpaTreatments = [];
+        if ($cropTerm !== '' && $pestTerms !== []) {
+            // Neon uses PostgreSQL (ILIKE). Keep local SQLite test runs portable too.
+            $matchOperator = DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+            $fpaTreatments = DB::table('fpa_pesticides')
+                ->where('crops', $matchOperator, '%'.$cropTerm.'%')
+                ->where(function ($query) use ($pestTerms, $matchOperator) {
+                    foreach ($pestTerms as $term) {
+                        $query->orWhere('target_pests', $matchOperator, '%'.$term.'%');
+                    }
+                })
+                ->select([
+                    'product_name', 'active_ingredient', 'use_type', 'toxicity_category',
+                    'recommended_rate', 'phi', 're_entry_period', 'registration_no', 'company',
+                ])
+                ->limit(6)
+                ->get()
+                ->map(static fn (object $row): array => (array) $row)
+                ->toArray();
+        }
+
         return [
             'disease_id' => $match['disease']?->id,
             'crop_id' => $match['crop']?->id,
@@ -179,6 +206,7 @@ class ScanService
             'latency_ms' => $result->latencyMs,
             'recommendations' => $match['recommendations'],
             'alternatives' => $result->alternatives ?: null,
+            'fpa_treatments' => $fpaTreatments,
         ];
     }
 

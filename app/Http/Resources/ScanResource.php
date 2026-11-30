@@ -31,6 +31,7 @@ class ScanResource extends JsonResource
             'provider' => $r?->provider,
             'model' => $r?->model,
             'alternatives' => $r?->alternatives,
+            'fpa_treatments' => $r?->fpa_treatments ?? [],
             'symptoms' => $rec['symptoms'] ?? [],
             'contributing_factors' => $rec['contributing_factors'] ?? [],
             'treatments' => $rec['treatments'] ?? [],
