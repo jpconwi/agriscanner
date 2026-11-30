@@ -20,6 +20,12 @@ final class AnalysisResult
     ) {
     }
 
+    /** @param list<array<string, mixed>> $alternatives */
+    public function withAlternatives(array $alternatives): self
+    {
+        return new self($this->provider, $this->model, $this->cropLabel, $this->conditionLabel, $this->isHealthy, $this->confidence, $alternatives, $this->latencyMs, $this->details);
+    }
+
     public function withLatency(int $ms): self
     {
         return new self($this->provider, $this->model, $this->cropLabel, $this->conditionLabel, $this->isHealthy, $this->confidence, $this->alternatives, $ms, $this->details);

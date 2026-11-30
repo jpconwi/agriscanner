@@ -9,6 +9,7 @@ use App\Services\Ai\Dto\ImagePayload;
 use App\Services\Ai\Exceptions\AnalysisUnavailableException;
 use App\Services\Ai\Exceptions\InvalidImageException;
 use App\Services\Ai\Exceptions\ProviderException;
+use App\Support\LabelNormalizer;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 
@@ -30,6 +31,7 @@ class AiAnalysisService
         private readonly int $maxRetries = 2,
         private readonly int $backoffMs = 500,
         private readonly int $maxBackoffMs = 8000,
+        private readonly ?VisionProvider $verifier = null,
     ) {
     }
 
@@ -70,7 +72,7 @@ class AiAnalysisService
                     $latency = (int) round((microtime(true) - $started) * 1000);
                     $this->log($provider, $attempt, 'success', null, null, $latency, $userId);
 
-                    return $result->withLatency($latency);
+                    return $this->withSecondOpinion($result->withLatency($latency), $image, $knownConditions, $userId);
                 } catch (ProviderException $e) {
                     $latency = (int) round((microtime(true) - $started) * 1000);
                     $this->log($provider, $attempt, 'failure', $e->category, $e->httpStatus, $latency, $userId);
@@ -91,6 +93,49 @@ class AiAnalysisService
         }
 
         throw new AnalysisUnavailableException;
+    }
+
+    /**
+     * Cross-checks a model that gave no real probability with a second model and records how well they agree.
+     * Best effort: any failure of the second call simply leaves the first answer untouched.
+     * Costs one extra call (and free-tier quota) per scan, so it only runs when CLOUDFLARE_AI_MODEL_2 is set.
+     */
+    private function withSecondOpinion(AnalysisResult $result, ImagePayload $image, array $known, ?int $userId): AnalysisResult
+    {
+        if ($result->confidence !== null || $this->verifier === null || ! $this->verifier->isConfigured() || $this->verifier->model() === $result->model) {
+            return $result;
+        }
+        $started = microtime(true);
+        try {
+            $second = $this->verifier->analyze($image, $known);
+            $this->log($this->verifier, 1, 'success', null, null, (int) round((microtime(true) - $started) * 1000), $userId);
+        } catch (\Throwable $e) {
+            $this->log($this->verifier, 1, 'failure', $e instanceof ProviderException ? $e->category : 'error', $e instanceof ProviderException ? $e->httpStatus : null, (int) round((microtime(true) - $started) * 1000), $userId);
+
+            return $result;
+        }
+
+        return $result->withAlternatives([[
+            'label' => $second->isHealthy ? 'healthy' : $second->conditionLabel,
+            'score' => null,
+            'model' => $second->model,
+            'agreement' => self::agreement($result, $second),
+        ]]);
+    }
+
+    /** high = same answer; medium = the other model would not commit ("unknown"); low = they name different things. */
+    public static function agreement(AnalysisResult $a, AnalysisResult $b): string
+    {
+        if ($a->isHealthy || $b->isHealthy) {
+            return $a->isHealthy && $b->isHealthy ? 'high' : 'low';
+        }
+        $x = LabelNormalizer::words($a->conditionLabel);
+        $y = LabelNormalizer::words($b->conditionLabel);
+        if ($x !== '' && $y !== '' && ($x === $y || str_contains($x, $y) || str_contains($y, $x))) {
+            return 'high';
+        }
+
+        return ($x === 'unknown' || $y === 'unknown') ? 'medium' : 'low';
     }
 
     private function log(VisionProvider $p, int $attempt, string $outcome, ?string $category, ?int $status, int $latency, ?int $userId): void

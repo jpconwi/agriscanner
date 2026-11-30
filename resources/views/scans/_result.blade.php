@@ -24,8 +24,17 @@
             @if ($scan['summary'])<p class="mt-3 text-sm text-ink">{{ $scan['summary'] }}</p>@endif
 
             <div class="mt-5">
-                <p class="text-xs font-medium uppercase tracking-wide text-ink-soft">Model confidence</p>
-                @if ($pct === null)
+                <p class="text-xs font-medium uppercase tracking-wide text-ink-soft">{{ ($scan['confidence'] === null && collect($scan['alternatives'] ?? [])->contains(fn ($a) => is_array($a) && isset($a['agreement']))) ? 'Agreement check' : 'Model confidence' }}</p>
+                @php $check = collect($scan['alternatives'] ?? [])->first(fn ($a) => is_array($a) && isset($a['agreement'])); @endphp
+                @if ($pct === null && $check)
+                    @php [$tone, $text] = match ($check['agreement']) {
+                        'high' => ['bg-leaf-500', 'High: two AI models gave the same answer'],
+                        'medium' => ['bg-amber-400', 'Medium: the second model could not commit to an answer'],
+                        default => ['bg-red-400', 'Low: the two AI models disagree. Get an expert to confirm'],
+                    }; @endphp
+                    <p class="mt-1 flex items-center gap-2 text-sm text-ink"><span class="inline-block h-2.5 w-2.5 rounded-full {{ $tone }}"></span>{{ $text }}</p>
+                    <p class="mt-1 text-xs text-ink-soft">Second opinion: {{ ucfirst($check['label'] ?? 'unknown') }}. This is an agreement check, not a probability.</p>
+                @elseif ($pct === null)
                     <p class="mt-1 text-sm text-ink">Not provided by the model</p>
                 @else
                     <div class="mt-1 h-2.5 overflow-hidden rounded-full bg-sand-200/70"><div class="h-full rounded-full bg-leaf-500" style="width: {{ $pct }}%"></div></div>

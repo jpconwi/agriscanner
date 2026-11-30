@@ -48,7 +48,13 @@ class AppServiceProvider extends ServiceProvider
                 'grok' => new GrokProvider($ai['providers']['grok'], $ai['timeout_seconds']),
             ];
 
-            return new AiAnalysisService($providers, $ai['priority'], $ai['max_retries'], $ai['backoff_ms'], $ai['max_backoff_ms']);
+            // Optional cross-check: a second Cloudflare model. Never part of the fallback chain.
+            $cf = $ai['providers']['cloudflare'];
+            $verifier = filled($cf['verifier_model'] ?? null)
+                ? new CloudflareProvider(['model' => $cf['verifier_model']] + $cf, $ai['timeout_seconds'])
+                : null;
+
+            return new AiAnalysisService($providers, $ai['priority'], $ai['max_retries'], $ai['backoff_ms'], $ai['max_backoff_ms'], $verifier);
         });
     }
 
