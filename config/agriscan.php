@@ -32,10 +32,10 @@ return [
     'ai' => [
         // Comma separated, first = primary. Unconfigured providers are skipped automatically.
         'priority' => array_values(array_filter(array_map('trim', explode(',', (string) env('AI_PROVIDER_PRIORITY', 'huggingface,cloudflare,grok'))))),
-        'timeout_seconds' => (int) env('AI_TIMEOUT_SECONDS', 45),
-        'max_retries' => (int) env('AI_MAX_RETRIES', 2),
-        'backoff_ms' => (int) env('AI_BACKOFF_MS', 500),
-        'max_backoff_ms' => (int) env('AI_MAX_BACKOFF_MS', 8000),
+        'timeout_seconds' => (int) env('AI_TIMEOUT_SECONDS', 30),
+        'max_retries' => (int) env('AI_MAX_RETRIES', 1),
+        'backoff_ms' => (int) env('AI_BACKOFF_MS', 250),
+        'max_backoff_ms' => (int) env('AI_MAX_BACKOFF_MS', 2000),
 
         'providers' => [
             'huggingface' => [

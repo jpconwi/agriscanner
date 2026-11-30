@@ -39,6 +39,7 @@ class ScanService
         private readonly AiAnalysisService $ai,
         private readonly DiseaseMatcher $matcher,
         private readonly PendingJournal $journal,
+        private readonly AiImageOptimizer $aiImageOptimizer,
     ) {
     }
 
@@ -127,7 +128,8 @@ class ScanService
             ->values()
             ->all();
         try {
-            $result = $this->ai->analyze(new ImagePayload($img['bytes'], $img['mime']), $known, $user->id);
+            $aiImage = $this->aiImageOptimizer->optimize($img['bytes'], $img['mime'], $img['width'], $img['height']);
+            $result = $this->ai->analyze(new ImagePayload($aiImage['bytes'], $aiImage['mime']), $known, $user->id);
         } catch (InvalidImageException $e) {
             // The photo itself is unusable: remove it entirely and free the space.
             $this->deleteScan($user, $scan);
