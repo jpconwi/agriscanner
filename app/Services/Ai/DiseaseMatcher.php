@@ -19,10 +19,14 @@ class DiseaseMatcher
     public function match(AnalysisResult $result, ?int $cropHintId = null): array
     {
         $crop = $cropHintId ? Crop::find($cropHintId) : null;
-        $crop ??= $this->matchCrop($result->cropLabel) ?? $this->matchCropInCondition($result->conditionLabel);
+        $detectedCrop = $result->cropLabel ? $this->matchCrop($result->cropLabel) : null;
+        $crop ??= $detectedCrop ?? $this->matchCropInCondition($result->conditionLabel);
+        // An unlisted crop name is meaningful. Do not attach a catalog disease (or
+        // replace the detected crop) just because its label happens to match one.
+        $unlistedCrop = $result->cropLabel !== null && $detectedCrop === null && $cropHintId === null;
 
         $disease = null;
-        if (! $result->isHealthy) {
+        if (! $result->isHealthy && ! $unlistedCrop) {
             $disease = $this->matchDisease(LabelNormalizer::words($result->conditionLabel), $crop);
             if ($disease && ! $crop && $disease->crop_id) {
                 $crop = $disease->crop;
