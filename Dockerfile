@@ -8,6 +8,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && a2enmod rewrite headers \
     && rm -rf /var/lib/apt/lists/*
 
+# Render runs many short PHP requests on a small CPU allocation. Cache PHP bytecode
+# for this immutable image and avoid repeated filesystem path lookups.
+RUN printf '%s\n' \
+        'opcache.enable=1' \
+        'opcache.memory_consumption=128' \
+        'opcache.interned_strings_buffer=16' \
+        'opcache.max_accelerated_files=20000' \
+        'opcache.validate_timestamps=0' \
+        'realpath_cache_size=4096K' \
+        'realpath_cache_ttl=600' \
+    > /usr/local/etc/php/conf.d/agriscan-performance.ini
+
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 ENV COMPOSER_ALLOW_SUPERUSER=1 \
     APACHE_DOCUMENT_ROOT=/var/www/html/public

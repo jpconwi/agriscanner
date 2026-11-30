@@ -49,32 +49,3 @@
     </main>
 </div>
 @endsection
-
-@push('scripts')
-<script>
-(() => {
-    const prefetched = new Set();
-
-    const prefetchNavigationTarget = (event) => {
-        if (!(event.target instanceof Element)) return;
-
-        const anchor = event.target.closest('a[href]');
-        if (!anchor || !anchor.closest('aside, [role="dialog"]')) return;
-
-        const url = new URL(anchor.href, window.location.href);
-        if (url.origin !== window.location.origin || url.href === window.location.href || prefetched.has(url.href)) return;
-
-        prefetched.add(url.href);
-        const hint = document.createElement('link');
-        hint.rel = 'prefetch';
-        hint.href = url.href;
-        document.head.append(hint);
-    };
-
-    document.addEventListener('pointerover', (event) => {
-        if (event.pointerType !== 'touch') prefetchNavigationTarget(event);
-    });
-    document.addEventListener('focusin', prefetchNavigationTarget);
-})();
-</script>
-@endpush

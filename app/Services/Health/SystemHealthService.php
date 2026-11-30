@@ -83,11 +83,24 @@ class SystemHealthService
     public function aiReport(): array
     {
         $since = now()->subDay();
+        $availableProviders = $this->ai->all();
+        $providerNames = array_map(fn ($p) => $p->name(), $availableProviders);
+        $stats = AiProviderLog::query()
+            ->whereIn('provider', $providerNames)
+            ->where('created_at', '>=', $since)
+            ->selectRaw(
+                'provider, COUNT(*) as total, SUM(CASE WHEN outcome = ? THEN 1 ELSE 0 END) as successes, AVG(CASE WHEN outcome = ? THEN latency_ms END) as avg_latency_ms',
+                ['success', 'success'],
+            )
+            ->groupBy('provider')
+            ->get()
+            ->keyBy('provider');
+
         $providers = [];
-        foreach ($this->ai->all() as $p) {
-            $logs = AiProviderLog::where('provider', $p->name())->where('created_at', '>=', $since);
-            $total = (clone $logs)->count();
-            $ok = (clone $logs)->where('outcome', 'success')->count();
+        foreach ($availableProviders as $p) {
+            $providerStats = $stats->get($p->name());
+            $total = (int) ($providerStats->total ?? 0);
+            $ok = (int) ($providerStats->successes ?? 0);
             $last = $this->latestStatus('ai_'.$p->name());
             $providers[] = [
                 'name' => $p->name(),
@@ -96,7 +109,7 @@ class SystemHealthService
                 'status' => $p->isConfigured() ? ($last ?? 'unknown') : 'unconfigured',
                 'requests_24h' => $total,
                 'success_rate' => $total > 0 ? round($ok / $total, 3) : null,
-                'avg_latency_ms' => $ok > 0 ? (int) round((clone $logs)->where('outcome', 'success')->avg('latency_ms')) : null,
+                'avg_latency_ms' => $ok > 0 ? (int) round((float) $providerStats->avg_latency_ms) : null,
                 'last_error_category' => AiProviderLog::where('provider', $p->name())->where('outcome', 'failure')->latest('created_at')->value('error_category'),
                 'last_success_at' => AiProviderLog::where('provider', $p->name())->where('outcome', 'success')->latest('created_at')->value('created_at'),
             ];
