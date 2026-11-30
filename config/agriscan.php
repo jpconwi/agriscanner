@@ -56,7 +56,8 @@ return [
                 'api_token' => env('CLOUDFLARE_AI_API_TOKEN'),
                 'model' => env('CLOUDFLARE_AI_MODEL', '@cf/meta/llama-3.2-11b-vision-instruct'),
                 'base_url' => env('CLOUDFLARE_API_BASE', 'https://api.cloudflare.com/client/v4'),
-                // Optional second Cloudflare model used only to cross-check the first answer (agreement score).
+                // Cross-checking costs another serial vision request, so it is opt-in.
+                'verifier_enabled' => filter_var(env('CLOUDFLARE_AI_VERIFIER_ENABLED', false), FILTER_VALIDATE_BOOL),
                 'verifier_model' => env('CLOUDFLARE_AI_MODEL_2'),
             ],
             'grok' => [

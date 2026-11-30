@@ -51,6 +51,7 @@ CSS/JS are pre-built and committed. To change styles: `npm install && npm run bu
 - **Cloudflare Workers AI**: create an API token with the *Workers AI* permission and set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_API_TOKEN` (this is a different token from the R2 keys). The default model is `@cf/meta/llama-3.2-11b-vision-instruct`, a vision-language model, so it reports no confidence score. **One-time step:** Meta's licence must be accepted per account by sending the prompt `agree` to the model once:
   `curl.exe https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/run/@cf/meta/llama-3.2-11b-vision-instruct -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" -d "{\"prompt\":\"agree\"}"`
   The free plan has a daily allowance; when it runs out the provider is skipped (not billed) and the chain moves on.
+  A second-opinion model adds another full serial vision request. It is disabled by default; set `CLOUDFLARE_AI_VERIFIER_ENABLED=true` and `CLOUDFLARE_AI_MODEL_2` only when the agreement check is worth the extra scan time.
 - **Grok**: stays disabled unless `GROK_ENABLED=true` **and** `GROK_ACCESS_AUTHORIZED=true`, with key and model set. Confirm your account's pricing first.
 
 ## Known limits

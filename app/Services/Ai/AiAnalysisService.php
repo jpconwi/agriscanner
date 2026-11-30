@@ -104,7 +104,7 @@ class AiAnalysisService
     /**
      * Cross-checks a model that gave no real probability with a second model and records how well they agree.
      * Best effort: any failure of the second call simply leaves the first answer untouched.
-     * Costs one extra call (and free-tier quota) per scan, so it only runs when CLOUDFLARE_AI_MODEL_2 is set.
+     * Costs one extra serial call and free-tier quota per scan. It only runs when explicitly enabled and a verifier model is set.
      */
     private function withSecondOpinion(AnalysisResult $result, ImagePayload $image, array $known, ?int $userId): AnalysisResult
     {

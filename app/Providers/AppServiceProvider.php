@@ -50,7 +50,7 @@ class AppServiceProvider extends ServiceProvider
 
             // Optional cross-check: a second Cloudflare model. Never part of the fallback chain.
             $cf = $ai['providers']['cloudflare'];
-            $verifier = filled($cf['verifier_model'] ?? null)
+            $verifier = ($cf['verifier_enabled'] ?? false) && filled($cf['verifier_model'] ?? null)
                 ? new CloudflareProvider(['model' => $cf['verifier_model']] + $cf, $ai['timeout_seconds'])
                 : null;
 
