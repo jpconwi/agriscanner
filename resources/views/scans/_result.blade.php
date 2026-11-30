@@ -23,6 +23,7 @@
             <p class="mt-1 text-sm text-ink-soft">Crop: {{ $scan['crop']['name'] ?? ($scan['crop_label'] ? ucfirst($scan['crop_label']) : 'Not determined') }} <span class="text-xs">(detected automatically)</span></p>
             @if ($scan['summary'])<p class="mt-3 text-sm text-ink">{{ $scan['summary'] }}</p>@endif
 
+            {{-- Agreement check hidden on purpose. Original block kept below; delete this comment wrapper to restore it.
             <div class="mt-5">
                 <p class="text-xs font-medium uppercase tracking-wide text-ink-soft">{{ ($scan['confidence'] === null && collect($scan['alternatives'] ?? [])->contains(fn ($a) => is_array($a) && isset($a['agreement']))) ? 'Agreement check' : 'Model confidence' }}</p>
                 @php $check = collect($scan['alternatives'] ?? [])->first(fn ($a) => is_array($a) && isset($a['agreement'])); @endphp
@@ -41,6 +42,14 @@
                     <p class="mt-1 text-sm text-ink">{{ $pct }}%</p>
                 @endif
             </div>
+            --}}
+            @if ($pct !== null)
+            <div class="mt-5">
+                <p class="text-xs font-medium uppercase tracking-wide text-ink-soft">Model confidence</p>
+                <div class="mt-1 h-2.5 overflow-hidden rounded-full bg-sand-200/70"><div class="h-full rounded-full bg-leaf-500" style="width: {{ $pct }}%"></div></div>
+                <p class="mt-1 text-sm text-ink">{{ $pct }}%</p>
+            </div>
+            @endif
 
             <dl class="mt-5 grid grid-cols-2 gap-3 text-sm">
                 <div><dt class="text-ink-soft">Provider</dt><dd class="font-medium">{{ $scan['provider'] ?? '—' }}</dd></div>
