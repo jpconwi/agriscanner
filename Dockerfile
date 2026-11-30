@@ -5,7 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libpq-dev libpng-dev libjpeg-dev libwebp-dev libfreetype6-dev libzip-dev unzip git \
     && docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype \
     && docker-php-ext-install -j"$(nproc)" pdo_pgsql gd zip opcache \
-    && a2enmod rewrite headers \
+    && a2enmod rewrite headers deflate \
     && rm -rf /var/lib/apt/lists/*
 
 # Render runs many short PHP requests on a small CPU allocation. Cache PHP bytecode
@@ -25,7 +25,7 @@ ENV COMPOSER_ALLOW_SUPERUSER=1 \
     APACHE_DOCUMENT_ROOT=/var/www/html/public
 
 RUN sed -ri "s!/var/www/html!${APACHE_DOCUMENT_ROOT}!g" /etc/apache2/sites-available/*.conf /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf \
-    && printf 'ServerName localhost\n<Directory %s>\n    AllowOverride All\n    Require all granted\n</Directory>\n' "${APACHE_DOCUMENT_ROOT}" > /etc/apache2/conf-available/agriscan.conf \
+    && printf 'ServerName localhost\n<Directory %s>\n    AllowOverride All\n    Require all granted\n</Directory>\n<IfModule mod_deflate.c>\n    AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript application/json image/svg+xml\n</IfModule>\n' "${APACHE_DOCUMENT_ROOT}" > /etc/apache2/conf-available/agriscan.conf \
     && a2enconf agriscan
 
 WORKDIR /var/www/html
