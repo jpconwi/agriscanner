@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\PendingOperation;
 use App\Models\Scan;
 use App\Models\ScanResult;
 use App\Models\StoredFile;
@@ -32,28 +31,30 @@ class DashboardController extends Controller
             return ['label' => $day->format('M j'), 'count' => (int) $dailyCounts->get($day->toDateString(), 0)];
         })->values();
 
-        $scanStats = Scan::query()->selectRaw(
-            'COUNT(*) as total, COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) as scans_7d, COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as failed',
-            [$sevenDaysAgo, Scan::FAILED],
-        )->first();
-        $userStats = User::query()->selectRaw(
-            'COUNT(*) as total, COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) as new_7d',
-            [$sevenDaysAgo],
-        )->first();
+        // Aggregate dashboard counters in one database request instead of querying each table serially.
+        $summary = DB::query()
+            ->selectSub(Scan::query()->selectRaw('COUNT(*)'), 'scans_total')
+            ->selectSub(Scan::query()->where('created_at', '>=', $sevenDaysAgo)->selectRaw('COUNT(*)'), 'scans_7d')
+            ->selectSub(Scan::query()->where('status', Scan::FAILED)->selectRaw('COUNT(*)'), 'scans_failed')
+            ->selectSub(User::query()->selectRaw('COUNT(*)'), 'users_total')
+            ->selectSub(User::query()->where('created_at', '>=', $sevenDaysAgo)->selectRaw('COUNT(*)'), 'users_new_7d')
+            ->selectSub(StoredFile::query()->where('status', StoredFile::AVAILABLE)->selectRaw('COALESCE(SUM(size_bytes), 0)'), 'storage_used_bytes')
+            ->selectSub(\App\Models\PendingOperation::query()->whereIn('status', ['pending', 'processing', 'failed'])->selectRaw('COUNT(*)'), 'pending_operations')
+            ->first();
 
         $top = ScanResult::query()->join('diseases', 'diseases.id', '=', 'scan_results.disease_id')
             ->groupBy('diseases.name')->orderByDesc(DB::raw('count(*)'))->limit(8)
             ->get(['diseases.name', DB::raw('count(*) as count')])->map(fn ($r) => ['name' => $r->name, 'count' => (int) $r->count]);
 
         return ApiResponse::ok([
-            'users_total' => (int) $userStats->total,
-            'users_new_7d' => (int) $userStats->new_7d,
-            'scans_total' => (int) $scanStats->total,
-            'scans_7d' => (int) $scanStats->scans_7d,
-            'scans_failed' => (int) $scanStats->failed,
+            'users_total' => (int) $summary->users_total,
+            'users_new_7d' => (int) $summary->users_new_7d,
+            'scans_total' => (int) $summary->scans_total,
+            'scans_7d' => (int) $summary->scans_7d,
+            'scans_failed' => (int) $summary->scans_failed,
             // Logical bytes: each photo counted once regardless of replicas.
-            'storage_used_bytes' => (int) StoredFile::where('status', StoredFile::AVAILABLE)->sum('size_bytes'),
-            'pending_operations' => PendingOperation::whereIn('status', ['pending', 'processing', 'failed'])->count(),
+            'storage_used_bytes' => (int) $summary->storage_used_bytes,
+            'pending_operations' => (int) $summary->pending_operations,
             'failed_jobs' => Schema::hasTable('failed_jobs') ? DB::table('failed_jobs')->count() : 0,
             'scans_by_day' => $byDay,
             'top_diseases' => $top,

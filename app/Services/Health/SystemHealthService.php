@@ -72,15 +72,20 @@ class SystemHealthService
     /** @return list<array<string, mixed>> newest check per service */
     public function latestChecks(): array
     {
-        $ids = SystemHealthCheck::query()->select(DB::raw('max(id) as id'))->groupBy('service')->pluck('id');
+        $ranked = SystemHealthCheck::query()
+            ->select(['service', 'status', 'message', 'latency_ms', 'checked_at'])
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY service ORDER BY id DESC) as row_num');
 
-        return SystemHealthCheck::whereIn('id', $ids)->orderBy('service')->get()
-            ->map(fn ($c) => ['service' => $c->service, 'status' => $c->status, 'message' => $c->message, 'latency_ms' => $c->latency_ms, 'checked_at' => $c->checked_at?->toISOString()])
+        return DB::query()->fromSub($ranked, 'ranked_checks')
+            ->where('row_num', 1)
+            ->orderBy('service')
+            ->get()
+            ->map(fn ($c) => ['service' => $c->service, 'status' => $c->status, 'message' => $c->message, 'latency_ms' => $c->latency_ms, 'checked_at' => $c->checked_at ? \Illuminate\Support\Carbon::parse($c->checked_at)->toISOString() : null])
             ->all();
     }
 
     /** @return array<string, mixed> */
-    public function aiReport(): array
+    public function aiReport(?array $checks = null): array
     {
         $since = now()->subDay();
         $availableProviders = $this->ai->all();
@@ -95,13 +100,16 @@ class SystemHealthService
             ->groupBy('provider')
             ->get()
             ->keyBy('provider');
+        $lastErrors = $this->latestProviderLogValues($providerNames, 'failure', 'error_category');
+        $lastSuccesses = $this->latestProviderLogValues($providerNames, 'success', 'created_at');
+        $latestStatuses = collect($checks ?? $this->latestChecks())->keyBy('service');
 
         $providers = [];
         foreach ($availableProviders as $p) {
             $providerStats = $stats->get($p->name());
             $total = (int) ($providerStats->total ?? 0);
             $ok = (int) ($providerStats->successes ?? 0);
-            $last = $this->latestStatus('ai_'.$p->name());
+            $last = $latestStatuses->get('ai_'.$p->name())['status'] ?? null;
             $providers[] = [
                 'name' => $p->name(),
                 'model' => $p->model(),
@@ -110,8 +118,8 @@ class SystemHealthService
                 'requests_24h' => $total,
                 'success_rate' => $total > 0 ? round($ok / $total, 3) : null,
                 'avg_latency_ms' => $ok > 0 ? (int) round((float) $providerStats->avg_latency_ms) : null,
-                'last_error_category' => AiProviderLog::where('provider', $p->name())->where('outcome', 'failure')->latest('created_at')->value('error_category'),
-                'last_success_at' => AiProviderLog::where('provider', $p->name())->where('outcome', 'success')->latest('created_at')->value('created_at'),
+                'last_error_category' => $lastErrors->get($p->name()),
+                'last_success_at' => $lastSuccesses->get($p->name()),
             ];
         }
 
@@ -142,8 +150,17 @@ class SystemHealthService
         ];
     }
 
-    private function latestStatus(string $service): ?string
+    /** Return the newest matching log value per provider in one database round trip. */
+    private function latestProviderLogValues(array $providers, string $outcome, string $valueColumn): \Illuminate\Support\Collection
     {
-        return SystemHealthCheck::where('service', $service)->latest('checked_at')->value('status');
+        $ranked = AiProviderLog::query()
+            ->whereIn('provider', $providers)
+            ->where('outcome', $outcome)
+            ->select(['provider', $valueColumn])
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY provider ORDER BY created_at DESC, id DESC) as row_num');
+
+        return DB::query()->fromSub($ranked, 'ranked_logs')
+            ->where('row_num', 1)
+            ->pluck($valueColumn, 'provider');
     }
 }

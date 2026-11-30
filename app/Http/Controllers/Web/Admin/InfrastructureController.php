@@ -27,7 +27,7 @@ class InfrastructureController extends Controller
         $data = ['tab' => $tab, 'tabs' => self::TABS, 'checks' => $health->latestChecks()];
 
         $data += match ($tab) {
-            'ai' => ['ai' => $health->aiReport()],
+            'ai' => ['ai' => $health->aiReport($data['checks'])],
             'db' => ['database' => $api->databaseReport($db)],
             'storage' => ['storage' => $health->storageReport()],
             'pending' => ['pending' => $api->pendingPage()],
