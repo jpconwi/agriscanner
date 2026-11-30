@@ -1,8 +1,8 @@
 @php
     $pct = $scan['confidence'] === null ? null : round($scan['confidence'] * 100);
     $sections = [
-        ['Symptoms to look for', $scan['symptoms']], ['Possible contributing factors', $scan['contributing_factors']],
-        [$scan['guidance_source'] === 'ai' ? 'Treatment and management guidance' : 'Treatment options', $scan['treatments']], ['Prevention', $scan['prevention']],
+        ['What you may see', $scan['symptoms']], ['Possible causes', $scan['contributing_factors']],
+        [$scan['guidance_source'] === 'ai' ? 'What you can do now' : 'Treatment options', $scan['treatments']], ['Prevent it next time', $scan['prevention']],
     ];
     $label = $scan['disease']['name'] ?? $scan['predicted_label'] ?? null;
     $label = ($label === null || strtolower(trim($label)) === 'unknown') ? null : ucfirst($label);
@@ -16,46 +16,29 @@
         @endif
         <div>
             <div class="flex flex-wrap items-center gap-2">
-                <span class="badge {{ $scan['is_healthy'] ? 'badge-success' : 'badge-warning' }}">{{ $scan['is_healthy'] ? 'Appears healthy' : 'Possible issue' }}</span>
+                <span class="badge {{ $scan['is_healthy'] ? 'badge-success' : 'badge-warning' }}">{{ $scan['is_healthy'] ? 'Appears healthy' : ($scan['guidance_source'] === 'ai' ? 'AI suggestion · unconfirmed' : 'Possible issue') }}</span>
                 @if ($scan['status'] !== 'completed')<span class="badge badge-danger">{{ $scan['status'] }}</span>@endif
             </div>
             <h2 class="mt-3 text-3xl font-semibold text-forest-950">{{ $scan['is_healthy'] ? 'No disease detected' : ($label ?? 'Unidentified condition') }}</h2>
             <p class="mt-1 text-sm text-ink-soft">Crop: {{ $scan['crop']['name'] ?? ($scan['crop_label'] ? ucfirst($scan['crop_label']) : 'Not determined') }} <span class="text-xs">(detected automatically)</span></p>
             @if ($scan['summary'])<p class="mt-3 text-sm text-ink">{{ $scan['summary'] }}</p>@endif
 
-            {{-- Agreement check hidden on purpose. Original block kept below; delete this comment wrapper to restore it.
-            <div class="mt-5">
-                <p class="text-xs font-medium uppercase tracking-wide text-ink-soft">{{ ($scan['confidence'] === null && collect($scan['alternatives'] ?? [])->contains(fn ($a) => is_array($a) && isset($a['agreement']))) ? 'Agreement check' : 'Model confidence' }}</p>
-                @php $check = collect($scan['alternatives'] ?? [])->first(fn ($a) => is_array($a) && isset($a['agreement'])); @endphp
-                @if ($pct === null && $check)
-                    @php [$tone, $text] = match ($check['agreement']) {
-                        'high' => ['bg-leaf-500', 'High: two AI models gave the same answer'],
-                        'medium' => ['bg-amber-400', 'Medium: the second model could not commit to an answer'],
-                        default => ['bg-red-400', 'Low: the two AI models disagree. Get an expert to confirm'],
-                    }; @endphp
-                    <p class="mt-1 flex items-center gap-2 text-sm text-ink"><span class="inline-block h-2.5 w-2.5 rounded-full {{ $tone }}"></span>{{ $text }}</p>
-                    <p class="mt-1 text-xs text-ink-soft">Second opinion: {{ ucfirst($check['label'] ?? 'unknown') }}. This is an agreement check, not a probability.</p>
-                @elseif ($pct === null)
-                    <p class="mt-1 text-sm text-ink">Not provided by the model</p>
-                @else
-                    <div class="mt-1 h-2.5 overflow-hidden rounded-full bg-sand-200/70"><div class="h-full rounded-full bg-leaf-500" style="width: {{ $pct }}%"></div></div>
-                    <p class="mt-1 text-sm text-ink">{{ $pct }}%</p>
-                @endif
-            </div>
-            --}}
             @if ($pct !== null)
             <div class="mt-5">
-                <p class="text-xs font-medium uppercase tracking-wide text-ink-soft">Model confidence</p>
+                <p class="text-sm font-semibold text-forest-950">AI confidence: {{ $pct }}%</p>
                 <div class="mt-1 h-2.5 overflow-hidden rounded-full bg-sand-200/70"><div class="h-full rounded-full bg-leaf-500" style="width: {{ $pct }}%"></div></div>
-                <p class="mt-1 text-sm text-ink">{{ $pct }}%</p>
+                <p class="mt-1 text-xs text-ink-soft">This is how sure the AI is about its label; it does not confirm the cause.</p>
             </div>
             @endif
 
-            <dl class="mt-5 grid grid-cols-2 gap-3 text-sm">
-                <div><dt class="text-ink-soft">Provider</dt><dd class="font-medium">{{ $scan['provider'] ?? '—' }}</dd></div>
-                <div><dt class="text-ink-soft">Model</dt><dd class="truncate font-medium" title="{{ $scan['model'] }}">{{ $scan['model'] ?? '—' }}</dd></div>
-                <div class="col-span-2"><dt class="text-ink-soft">Scanned</dt><dd class="font-medium">@date($scan['created_at'])</dd></div>
-            </dl>
+            <p class="mt-4 text-sm text-ink-soft">Scanned @date($scan['created_at'])</p>
+            <details class="mt-2">
+                <summary class="cursor-pointer text-xs text-ink-soft">Technical details</summary>
+                <dl class="mt-2 grid grid-cols-2 gap-3 text-xs">
+                    <div><dt class="text-ink-soft">AI provider</dt><dd class="font-medium">{{ $scan['provider'] ?? '—' }}</dd></div>
+                    <div><dt class="text-ink-soft">AI model</dt><dd class="truncate font-medium" title="{{ $scan['model'] }}">{{ $scan['model'] ?? '—' }}</dd></div>
+                </dl>
+            </details>
         </div>
     </div>
 
@@ -64,7 +47,10 @@
     @endif
 
     @if ($scan['guidance_source'] === 'ai')
-        <div class="card border-amber-300 bg-amber-50 text-sm text-amber-900">This condition is not in your verified reference library, so the guidance below is general advice written by the AI from the photo. It may be wrong. Please confirm with a local agricultural technician before acting.</div>
+        <div class="card border-amber-300 bg-amber-50 text-amber-950">
+            <h3 class="font-semibold">This is a suggestion, not a confirmed diagnosis</h3>
+            <p class="mt-1 text-sm">The AI could not match this result to the verified crop guide. The notes below are general, may be wrong, and cannot confirm the cause from a photo. Ask your Municipal Agriculture Office or local agricultural technician before treating the plant.</p>
+        </div>
     @elseif ($scan['guidance_source'] === 'conflict')
         <div class="card border-amber-300 bg-amber-50 text-sm text-amber-900">The model suggested a condition listed for a different crop in your reference library. No diagnosis or disease-specific guidance is shown. Please ask a local agricultural technician to assess the plant.</div>
     @endif
