@@ -28,7 +28,7 @@ final class Format
             return '—';
         }
 
-        return Carbon::parse($value)->timezone(config('app.timezone'))->format('M j, Y g:i A');
+        return Carbon::parse($value, 'UTC')->timezone('Asia/Manila')->format('M j, Y g:i A');
     }
 
     /** Badge colour class for a health/status word. */

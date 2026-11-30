@@ -32,13 +32,6 @@
             @endif
 
             <p class="mt-4 text-sm text-ink-soft">Scanned @date($scan['created_at'])</p>
-            <details class="mt-2">
-                <summary class="cursor-pointer text-xs text-ink-soft">Technical details</summary>
-                <dl class="mt-2 grid grid-cols-2 gap-3 text-xs">
-                    <div><dt class="text-ink-soft">AI provider</dt><dd class="font-medium">{{ $scan['provider'] ?? '—' }}</dd></div>
-                    <div><dt class="text-ink-soft">AI model</dt><dd class="truncate font-medium" title="{{ $scan['model'] }}">{{ $scan['model'] ?? '—' }}</dd></div>
-                </dl>
-            </details>
         </div>
     </div>
 
