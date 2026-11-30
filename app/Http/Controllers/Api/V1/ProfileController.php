@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateProfileRequest;
 use App\Http\Resources\UserResource;
 use App\Models\AuditLog;
-use App\Models\User;
 use App\Services\AccountService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -46,26 +45,18 @@ class ProfileController extends Controller
 
     public function destroy(Request $request, AccountService $accounts): JsonResponse
     {
+        if ($request->user()->isAdmin()) {
+            return ApiResponse::error('Administrators cannot delete their own account. Ask another administrator to manage your account.', 403);
+        }
+
         $data = $request->validate([
             'password' => ['required', 'string'],
-            'successor_admin_id' => ['nullable', 'integer', 'exists:users,id'],
         ]);
         $user = $request->user();
         if (! Hash::check($data['password'], $user->password)) {
             return ApiResponse::error('The password is incorrect.', 422, ['errors' => ['password' => ['The password is incorrect.']]]);
         }
-        $hasOtherAdmins = User::where('role', 'admin')->where('is_active', true)->where('id', '!=', $user->id)->exists();
-        $successor = null;
-        if ($user->isAdmin() && ! $hasOtherAdmins) {
-            $successor = User::whereKey($data['successor_admin_id'] ?? 0)
-                ->where('is_active', true)
-                ->where('role', '!=', 'admin')
-                ->first();
-            if (! $successor) {
-                return ApiResponse::error('Select an active account to become administrator before deleting this account.', 422);
-            }
-        }
-        $accounts->delete($user, successorAdmin: $successor);
+        $accounts->delete($user);
 
         return ApiResponse::ok(null, 'Account deleted.');
     }

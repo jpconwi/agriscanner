@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateProfileRequest;
 use App\Models\AuditLog;
-use App\Models\User;
 use App\Services\AccountService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,16 +17,8 @@ class ProfileController extends Controller
     public function edit(Request $request)
     {
         $user = $request->user()->load('profile');
-        $hasOtherAdmins = User::where('role', 'admin')->where('is_active', true)->where('id', '!=', $user->id)->exists();
-        $requiresAdminSuccessor = $user->isAdmin() && ! $hasOtherAdmins;
 
-        return view('profile', [
-            'user' => $user,
-            'requiresAdminSuccessor' => $requiresAdminSuccessor,
-            'successorOptions' => $requiresAdminSuccessor
-                ? User::where('is_active', true)->where('role', '!=', 'admin')->orderBy('name')->get(['id', 'name', 'email'])
-                : collect(),
-        ]);
+        return view('profile', ['user' => $user]);
     }
 
     public function update(UpdateProfileRequest $request): RedirectResponse
@@ -60,27 +51,19 @@ class ProfileController extends Controller
 
     public function destroy(Request $request, AccountService $accounts): RedirectResponse
     {
+        $user = $request->user();
+        if ($user->isAdmin()) {
+            return back()->with('error', 'Administrators cannot delete their own account. Ask another administrator to manage your account.');
+        }
+
         $data = $request->validateWithBag('delete', [
             'password' => ['required', 'string'],
-            'successor_admin_id' => ['nullable', 'integer', 'exists:users,id'],
         ]);
-        $user = $request->user();
         if (! Hash::check($data['password'], $user->password)) {
             return back()->withErrors(['password' => 'The password is incorrect.'], 'delete');
         }
-        $hasOtherAdmins = User::where('role', 'admin')->where('is_active', true)->where('id', '!=', $user->id)->exists();
-        $successor = null;
-        if ($user->isAdmin() && ! $hasOtherAdmins) {
-            $successor = User::whereKey($data['successor_admin_id'] ?? 0)
-                ->where('is_active', true)
-                ->where('role', '!=', 'admin')
-                ->first();
-            if (! $successor) {
-                return back()->withErrors(['successor_admin_id' => 'Select an active account to become administrator before deleting this account.'], 'delete');
-            }
-        }
 
-        $accounts->delete($user, successorAdmin: $successor); // photos are removed from every replica before any row is dropped
+        $accounts->delete($user); // photos are removed from every replica before any row is dropped
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

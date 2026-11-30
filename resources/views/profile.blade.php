@@ -33,36 +33,21 @@
             <p class="hint">Changing your password signs you out of your other browsers.</p>
         </form>
 
-        <div class="card border-clay-600/30">
-            <h2 class="text-lg font-semibold text-clay-600">Delete account</h2>
-            <p class="mb-4 mt-1 text-sm text-ink-soft">Permanently removes your account, scans and stored photos. This cannot be undone.</p>
-            <x-modal title="Confirm account deletion" :open="$errors->getBag('delete')->any()">
-                <x-slot:trigger><button type="button" class="btn btn-danger">Delete my account</button></x-slot:trigger>
-                <form method="POST" action="{{ route('profile.destroy') }}" class="space-y-4" x-data="{ busy: false }" @submit="busy = true">
-                    @csrf @method('DELETE')
-                    <p class="text-sm text-ink-soft">Enter your password to confirm. All photos will be removed from storage first.</p>
-                    @if ($requiresAdminSuccessor)
-                        <div>
-                            <label for="successor_admin_id" class="mb-1 block text-sm font-medium text-ink">Transfer administrator role to</label>
-                            @if ($successorOptions->isNotEmpty())
-                                <select id="successor_admin_id" name="successor_admin_id" required class="input">
-                                    <option value="">Choose an active account</option>
-                                    @foreach ($successorOptions as $candidate)
-                                        <option value="{{ $candidate->id }}" @selected(old('successor_admin_id') == $candidate->id)>{{ $candidate->name }} ({{ $candidate->email }})</option>
-                                    @endforeach
-                                </select>
-                                <p class="hint mt-1">You are the only active administrator. The selected account will become an administrator when your account is deleted.</p>
-                            @else
-                                <p class="rounded-md bg-amber-50 p-3 text-sm text-amber-900">You are the only active administrator and there is no other active account to transfer the role to. Create or activate another account first.</p>
-                            @endif
-                            @error('successor_admin_id', 'delete')<p class="mt-1 text-sm text-red-700">{{ $message }}</p>@enderror
-                        </div>
-                    @endif
-                    <x-field name="password" bag="delete" label="Password" for="delete_password"><input id="delete_password" name="password" type="password" autocomplete="current-password" required class="input"></x-field>
-                    <div class="flex justify-end"><button type="submit" class="btn btn-danger" :disabled="busy || {{ $requiresAdminSuccessor && $successorOptions->isEmpty() ? 'true' : 'false' }}">Delete permanently</button></div>
-                </form>
-            </x-modal>
-        </div>
+        @unless ($user->isAdmin())
+            <div class="card border-clay-600/30">
+                <h2 class="text-lg font-semibold text-clay-600">Delete account</h2>
+                <p class="mb-4 mt-1 text-sm text-ink-soft">Permanently removes your account, scans and stored photos. This cannot be undone.</p>
+                <x-modal title="Confirm account deletion" :open="$errors->getBag('delete')->any()">
+                    <x-slot:trigger><button type="button" class="btn btn-danger">Delete my account</button></x-slot:trigger>
+                    <form method="POST" action="{{ route('profile.destroy') }}" class="space-y-4" x-data="{ busy: false }" @submit="busy = true">
+                        @csrf @method('DELETE')
+                        <p class="text-sm text-ink-soft">Enter your password to confirm. All photos will be removed from storage first.</p>
+                        <x-field name="password" bag="delete" label="Password" for="delete_password"><input id="delete_password" name="password" type="password" autocomplete="current-password" required class="input"></x-field>
+                        <div class="flex justify-end"><button type="submit" class="btn btn-danger" :disabled="busy">Delete permanently</button></div>
+                    </form>
+                </x-modal>
+            </div>
+        @endunless
     </div>
 </div>
 @endsection
