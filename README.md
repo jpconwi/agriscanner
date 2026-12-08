@@ -26,13 +26,25 @@ One Laravel 12 application: server-rendered Blade UI (Tailwind + Alpine) for far
 - **Security**: policies + middleware enforce roles (not just hidden links), rate limits on login/upload/AI, IDOR → 404, sanitised errors, encrypted cookie sessions, secrets only in server env.
 
 ## Local setup
+
+### Quick start with Docker Desktop
+
+Install Docker Desktop, extract the project ZIP, and open a terminal in the project folder:
+
 ```bash
-cd backend
+docker compose up --build
+```
+
+On first start this creates a local PostgreSQL database, generates an application key, and runs migrations and seeders. Open <http://localhost:8000> and register an account. Stop the app with `Ctrl+C`; run the same command to start it again. The database is kept in a Docker volume. This local setup does not need the SQL export, Neon, or cloud credentials. AI scans and remote image storage still require their respective provider credentials.
+
+### Manual setup
+
+```bash
 composer install
-cp .env.example .env && php artisan key:generate
-# set DB_URL (Neon direct string, or local Postgres), then:
+copy .env.example .env
+php artisan key:generate
+# Configure a local PostgreSQL database in .env, then:
 php artisan migrate --seed
-php artisan agriscan:create-admin you@example.com
 php artisan serve
 php artisan test
 ```

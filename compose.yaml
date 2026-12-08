@@ -1,0 +1,51 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: agriscan
+      POSTGRES_USER: agriscan
+      POSTGRES_PASSWORD: local-dev-password
+    volumes:
+      - agriscan-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agriscan -d agriscan"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_NAME: AgriScan
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8000
+      LOG_CHANNEL: stderr
+      PORT: 10000
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: agriscan
+      DB_USERNAME: agriscan
+      DB_PASSWORD: local-dev-password
+      DB_SSLMODE: prefer
+      CACHE_STORE: database
+      SESSION_DRIVER: cookie
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: log
+    ports:
+      - "8000:10000"
+    command:
+      - /bin/sh
+      - -c
+      - >-
+        set -e;
+        export APP_KEY="$$(php artisan key:generate --show)";
+        php artisan migrate --seed --force;
+        exec /usr/local/bin/start.sh
+
+volumes:
+  agriscan-db:
