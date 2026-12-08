@@ -116,6 +116,39 @@ class WebUiTest extends ScanTestCase
         $this->get('/history')->assertOk();
     }
 
+    public function test_result_explains_when_model_does_not_return_confidence(): void
+    {
+        $scan = [
+            'confidence' => null,
+            'symptoms' => [],
+            'contributing_factors' => [],
+            'guidance_source' => 'library',
+            'treatments' => [],
+            'prevention' => [],
+            'disease' => null,
+            'predicted_label' => 'unknown',
+            'is_healthy' => false,
+            'image_url' => null,
+            'crop' => null,
+            'crop_label' => null,
+            'summary' => null,
+            'status' => 'completed',
+            'failure_message' => null,
+            'created_at' => now(),
+            'follow_up' => null,
+            'fpa_treatments' => [],
+            'disclaimer' => 'This is not a guaranteed diagnosis.',
+        ];
+
+        $html = view('scans._result', ['scan' => $scan])->render();
+        $this->assertStringContainsString('AI confidence: Not available', $html);
+        $this->assertStringContainsString('This model did not return a calibrated confidence score for this scan', $html);
+
+        $scan['confidence'] = 0.83;
+        $html = view('scans._result', ['scan' => $scan])->render();
+        $this->assertStringContainsString('AI confidence: 83%', $html);
+    }
+
     public function test_failed_analysis_flashes_an_error_and_saves_nothing(): void
     {
         $user = $this->web();
