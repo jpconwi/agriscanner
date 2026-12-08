@@ -1,5 +1,4 @@
 @php
-    $pct = $scan['confidence'] === null ? null : round($scan['confidence'] * 100);
     $sections = [
         ['What you may see', $scan['symptoms']], ['Possible causes', $scan['contributing_factors']],
         [$scan['guidance_source'] === 'ai' ? 'What you can do now' : 'Treatment options', $scan['treatments']], ['Prevent it next time', $scan['prevention']],
@@ -22,17 +21,6 @@
             <h2 class="mt-3 text-3xl font-semibold text-forest-950">{{ $scan['is_healthy'] ? 'No disease detected' : ($label ?? 'Unidentified condition') }}</h2>
             <p class="mt-1 text-sm text-ink-soft">Crop: {{ $scan['crop']['name'] ?? ($scan['crop_label'] ? ucfirst($scan['crop_label']) : 'Not determined') }} <span class="text-xs">(detected automatically)</span></p>
             @if ($scan['summary'])<p class="mt-3 text-sm text-ink">{{ $scan['summary'] }}</p>@endif
-
-            <div class="mt-5 rounded-lg bg-paper p-3">
-                @if ($pct !== null)
-                <p class="text-sm font-semibold text-forest-950">AI confidence: {{ $pct }}%</p>
-                <div class="mt-1 h-2.5 overflow-hidden rounded-full bg-sand-200/70"><div class="h-full rounded-full bg-leaf-500" style="width: {{ $pct }}%"></div></div>
-                <p class="mt-1 text-xs text-ink-soft">This is how sure the AI is about its label; it does not confirm the cause.</p>
-                @else
-                <p class="text-sm font-semibold text-forest-950">AI confidence: Not available</p>
-                <p class="mt-1 text-xs text-ink-soft">This model did not return a calibrated confidence score for this scan, so a reliable percentage cannot be shown.</p>
-                @endif
-            </div>
 
             <p class="mt-4 text-sm text-ink-soft">Scanned @date($scan['created_at'])</p>
         </div>

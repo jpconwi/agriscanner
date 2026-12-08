@@ -104,8 +104,8 @@ class WebUiTest extends ScanTestCase
         $this->get(route('scans.show', $scan->uuid))->assertOk()
             ->assertSee('Early blight')
             ->assertSee('Crop: Tomato')
-            ->assertSee('Model confidence')
-            ->assertSee('91%')
+            ->assertDontSee('AI confidence')
+            ->assertDontSee('91%')
             ->assertSee('Provider')
             ->assertSee('Symptoms to look for')
             ->assertSee('Treatment options')
@@ -116,7 +116,7 @@ class WebUiTest extends ScanTestCase
         $this->get('/history')->assertOk();
     }
 
-    public function test_result_explains_when_model_does_not_return_confidence(): void
+    public function test_result_does_not_display_model_confidence(): void
     {
         $scan = [
             'confidence' => null,
@@ -141,12 +141,12 @@ class WebUiTest extends ScanTestCase
         ];
 
         $html = view('scans._result', ['scan' => $scan])->render();
-        $this->assertStringContainsString('AI confidence: Not available', $html);
-        $this->assertStringContainsString('This model did not return a calibrated confidence score for this scan', $html);
+        $this->assertStringNotContainsString('AI confidence', $html);
+        $this->assertStringNotContainsString('calibrated confidence score', $html);
 
         $scan['confidence'] = 0.83;
         $html = view('scans._result', ['scan' => $scan])->render();
-        $this->assertStringContainsString('AI confidence: 83%', $html);
+        $this->assertStringNotContainsString('83%', $html);
     }
 
     public function test_failed_analysis_flashes_an_error_and_saves_nothing(): void
