@@ -2,6 +2,10 @@
 
 One Laravel 12 application: server-rendered Blade UI (Tailwind + Alpine) for farmers and admins, plus a secondary JSON API under `/api/v1`. Deploys as a single Docker web service on Render's free plan.
 
+## Production deployment
+
+This system was deployed to production on Render. The production environment is hosted on Render, and the web app is available at <https://agriscan-3boa.onrender.com>.
+
 > **Verification status — please read.** The sandbox this was written in could not reach Packagist, so Composer, `artisan` and PHPUnit were **never run**. Every PHP file passes `php -l`, the CSS/JS bundle was built, but **the application and its tests have not been executed**. Run `composer install && php artisan test` first and expect to fix small integration issues.
 
 ## What's in it
@@ -35,7 +39,9 @@ Install Docker Desktop, extract the project ZIP, and open a terminal in the proj
 docker compose up --build
 ```
 
-On first start this creates a local PostgreSQL database, generates an application key, and runs migrations and seeders. Open <http://localhost:8000> and register an account. Stop the app with `Ctrl+C`; run the same command to start it again. The database is kept in a Docker volume. This local setup does not need the SQL export, Neon, or cloud credentials. AI scans and remote image storage still require their respective provider credentials.
+On first start this creates a local PostgreSQL database, generates an application key, and runs migrations and seeders. Open <http://localhost:8000> and register an account. Stop the app with `Ctrl+C`; run the same command to start it again. The database is kept in a Docker volume. AI scans and remote image storage still require their respective provider credentials.
+
+The included [`database/agriscanner.sql`](database/agriscanner.sql) is a PostgreSQL export from a fresh database populated by the project migrations and seeders; it contains the schema and reference data, but no user accounts or scans. To import it instead of running migrations, create an empty PostgreSQL database and run `psql -h HOST -U USER -d DATABASE -f database/agriscanner.sql`.
 
 ### Manual setup
 
